@@ -1,0 +1,32 @@
+[
+  {
+    "internal_user_id":"U001",
+    "timestamp":1754998496000,
+    "amount":799.18,
+    "direction":"credit",
+    "counterparty_id":"2ccb57ba-cfc7-47b8-b3e1-210eb1894766",
+    "is_merchant":true,
+    "balance_after":45417.19,
+    "is_upi":true
+  },
+  {
+    "internal_user_id":"U001",
+    "timestamp":1757997013000,
+    "amount":3899.46,
+    "direction":"credit",
+    "counterparty_id":"386b9a73-d591-4d44-a719-438d89ecc636",
+    "is_merchant":false,
+    "balance_after":49316.65,
+    "is_upi":true
+  },
+  {
+    "internal_user_id":"U001",
+    "timestamp":1760506902000,
+    "amount":1248.82,
+    "direction":"debit",
+    "counterparty_id":"e26fb467-b190-418a-9c19-beb1450783e1",
+    "is_merchant":true,
+    "balance_after":48067.83,
+    "is_upi":true
+  }
+]

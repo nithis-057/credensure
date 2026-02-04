@@ -1,0 +1,2 @@
+internal_user_id,timestamp,amount,direction,counterparty_id,is_merchant,balance_after,is_upi
+U001,2025-11-25T18:48:29,587.93,debit,42cb0b75-733b-4cf5-b4b0-5105f4e48476,True,24504.8,True
