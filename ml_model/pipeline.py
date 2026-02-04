@@ -1,17 +1,19 @@
 # ml_model/pipeline.py
 """
 Complete inference pipeline combining model, statistics, and explainability
+Enhanced with false-positive protection and conservative bias
 """
 
 import pandas as pd
-from typing import Dict
+from typing import Dict, List
 import xgboost as xgb
 
 from .model import predict_probability
 from .statistics import (
     compute_income_stability,
     compute_cashflow_reliability,
-    generate_conservative_risk_flags
+    generate_conservative_risk_flags,
+    detect_false_positive_patterns
 )
 from .explainability import get_shap_explanations
 from .utils import validate_input_data
@@ -25,11 +27,16 @@ def predict_single_user(
     """
     Complete inference pipeline for a single user.
     
-    This is the main function that combines:
+    Enhanced with:
+    1. False-positive pattern detection
+    2. Conservative probability adjustment
+    3. Contextual explainability
+    
+    This combines:
     1. ML model prediction (business-intent probability)
     2. Deterministic statistics (income stability, cashflow reliability)
-    3. Conservative risk flags
-    4. SHAP-based explanations
+    3. Conservative risk flags (including false-positive patterns)
+    4. SHAP-based explanations (with false-positive context)
     
     Args:
         model: Trained XGBoost model
@@ -55,18 +62,26 @@ def predict_single_user(
     # Get single user row
     row = user_data.iloc[0]
     
-    # 1. ML Model Prediction
-    business_prob = predict_probability(model, features, user_data)
+    # 1. ML Model Prediction (with conservative bias applied)
+    business_prob = predict_probability(model, features, user_data, apply_conservative_bias=True)
     
-    # 2. Deterministic Statistics
+    # 2. Detect False-Positive Patterns and apply additional penalty
+    fp_patterns, fp_penalty = detect_false_positive_patterns(row)
+    
+    if fp_patterns:
+        # Apply false-positive penalty to probability
+        business_prob = business_prob * (1 - fp_penalty)
+        business_prob = max(0.0, business_prob)  # Ensure non-negative
+    
+    # 3. Deterministic Statistics
     income_stability = compute_income_stability(row)
     cashflow_reliability = compute_cashflow_reliability(row)
     risk_flags = generate_conservative_risk_flags(row)
     
-    # 3. SHAP Explanations
-    explanations = get_shap_explanations(model, features, user_data)
+    # 4. SHAP Explanations (with false-positive context)
+    explanations = get_shap_explanations(model, features, user_data, include_fp_context=True)
     
-    # 4. Construct output (matches contract exactly)
+    # 5. Construct output (matches contract exactly)
     output = {
         "business_intent_probability": round(business_prob, 4),
         "income_stability": income_stability,
@@ -82,7 +97,7 @@ def predict_batch_users(
     model: xgb.XGBRegressor,
     features: list,
     users_data: pd.DataFrame
-) -> list:
+) -> List[Dict]:
     """
     Run inference pipeline for multiple users.
     
