@@ -3,7 +3,7 @@ FastAPI Application for AA Data Generation
 Exposes endpoints for frontend integration
 """
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -17,6 +17,7 @@ from datetime import datetime
 from aa_data_generator import AADataGenerator, generate_for_profile
 from ingestion import AADataIngestion, normalize_aa_data
 from config import *
+from unified_pipeline import analyze_aa_data
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -554,6 +555,74 @@ async def get_behavioral_profiles():
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============ UNIFIED ANALYSIS ENDPOINT (Member 4 Integration) ============
+
+@app.post("/analyze")
+async def analyze_aa_file(file: UploadFile = File(...)):
+    """
+    Unified Analysis Endpoint for Member 4 React Frontend.
+    
+    Accepts an AA JSON file upload and runs the complete pipeline:
+    1. Parse and normalize transactions (Member 1)
+    2. Extract behavioral features (Member 2)
+    3. Run ML predictions (Member 3)
+    4. Return formatted results for dashboard
+    
+    Args:
+        file: Uploaded AA JSON file (FormData)
+    
+    Returns:
+        List of user analysis results matching Member 4 schema
+    """
+    try:
+        # Read and parse uploaded file
+        content = await file.read()
+        
+        try:
+            data = json.loads(content.decode('utf-8'))
+        except json.JSONDecodeError as e:
+            raise HTTPException(status_code=400, detail=f"Invalid JSON file: {str(e)}")
+        
+        # Handle different input formats
+        if isinstance(data, dict):
+            # If it's a dict with 'transactions' key
+            if 'transactions' in data:
+                transactions = data['transactions']
+            # If it's a dict with 'data' key (from our generate endpoint)
+            elif 'data' in data:
+                transactions = data['data']
+            else:
+                # Assume it's a dict of users
+                transactions = list(data.values()) if data else []
+        elif isinstance(data, list):
+            transactions = data
+        else:
+            raise HTTPException(status_code=400, detail="Expected JSON array or object with 'transactions' key")
+        
+        if not transactions:
+            raise HTTPException(status_code=400, detail="No transactions found in uploaded file")
+        
+        # Run unified pipeline
+        results = analyze_aa_data(transactions)
+        
+        return {
+            "success": True,
+            "total_users": len(results),
+            "results": results
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+
+@app.post("/api/analyze")
+async def analyze_aa_file_api(file: UploadFile = File(...)):
+    """Alias for /analyze endpoint with /api prefix."""
+    return await analyze_aa_file(file)
 
 # Exception handlers
 @app.exception_handler(404)
